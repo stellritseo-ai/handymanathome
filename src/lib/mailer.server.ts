@@ -44,6 +44,23 @@ export interface FormSubmissionPayload {
   [key: string]: any;
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizePhoneHref(phone: string): string {
+  return phone.replace(/[^\d+\-(). ]/g, "");
+}
+
+function sanitizeMailto(email: string): string {
+  return encodeURIComponent(email.trim()).replace(/%40/g, "@");
+}
+
 export async function sendFormNotificationEmail(
   payload: FormSubmissionPayload,
   recipientEmail: string = DEFAULT_NOTIFICATION_EMAIL
@@ -51,22 +68,35 @@ export async function sendFormNotificationEmail(
   try {
     const transport = getTransporter();
 
-    const clientName = payload.fullName || payload.name || "Website Visitor";
-    const serviceName = payload.service || payload.projectType || payload["Service Requested"] || "General Inquiry";
-    const source = payload.source || "Website Form";
-    const subject = `🔨 New Handyman At Home Inquiry: ${clientName} (${serviceName})`;
+    const clientName = String(payload.fullName || payload.name || "Website Visitor").slice(0, 120);
+    const serviceName = String(payload.service || payload.projectType || payload["Service Requested"] || "General Inquiry").slice(0, 120);
+    const source = String(payload.source || "Website Form").slice(0, 120);
+    const subject = `🔨 New Handyman At Home Inquiry: ${clientName.replace(/[\r\n]/g, " ")} (${serviceName.replace(/[\r\n]/g, " ")})`;
 
     const formattedDate = payload.createdAt
       ? new Date(payload.createdAt).toLocaleString("en-US", { timeZone: "America/Chicago" })
       : new Date().toLocaleString("en-US", { timeZone: "America/Chicago" });
 
-    const phone = payload.phone || payload["Phone Number"] || "";
-    const email = payload.email || payload["Email Address"] || "";
-    const address = payload.address || payload["Project Address / City"] || "";
-    const budget = payload.budget || payload["Estimated Budget"] || "";
-    const timeline = payload.timeline || payload["Ideal Timeline"] || "";
-    const preferredContact = payload.preferredContact || payload["Preferred Contact Method"] || "";
-    const details = payload.details || payload.message || payload["Project Details"] || "No additional project notes provided.";
+    const phone = String(payload.phone || payload["Phone Number"] || "").slice(0, 40);
+    const email = String(payload.email || payload["Email Address"] || "").slice(0, 160);
+    const address = String(payload.address || payload["Project Address / City"] || "").slice(0, 200);
+    const budget = String(payload.budget || payload["Estimated Budget"] || "").slice(0, 80);
+    const timeline = String(payload.timeline || payload["Ideal Timeline"] || "").slice(0, 80);
+    const preferredContact = String(payload.preferredContact || payload["Preferred Contact Method"] || "").slice(0, 80);
+    const details = String(payload.details || payload.message || payload["Project Details"] || "No additional project notes provided.").slice(0, 4000);
+
+    const safeClientName = escapeHtml(clientName);
+    const safeServiceName = escapeHtml(serviceName);
+    const safeSource = escapeHtml(source);
+    const safePhone = escapeHtml(phone);
+    const safeEmail = escapeHtml(email);
+    const safeAddress = escapeHtml(address);
+    const safeBudget = escapeHtml(budget);
+    const safeTimeline = escapeHtml(timeline);
+    const safePreferredContact = escapeHtml(preferredContact);
+    const safeDetails = escapeHtml(details);
+    const safePhoneHref = sanitizePhoneHref(phone);
+    const safeMailto = sanitizeMailto(email);
 
     const html = `
       <!DOCTYPE html>
@@ -103,69 +133,69 @@ export async function sendFormNotificationEmail(
           </div>
           <div class="content">
             <div class="field-row">
-              <span class="badge">📍 Source: ${source}</span>
+              <span class="badge">📍 Source: ${safeSource}</span>
             </div>
 
             <div class="field-row">
               <div class="field-label">Customer Name</div>
-              <div class="field-value">${clientName}</div>
+              <div class="field-value">${safeClientName}</div>
             </div>
 
             <div class="field-row">
               <div class="field-label">Phone Number</div>
               <div class="field-value">
-                ${phone ? `<a href="tel:${phone}" style="color: #0000b9; text-decoration: none; font-weight: 700;">${phone}</a>` : "Not provided"}
+                ${phone ? `<a href="tel:${safePhoneHref}" style="color: #0000b9; text-decoration: none; font-weight: 700;">${safePhone}</a>` : "Not provided"}
               </div>
             </div>
 
             <div class="field-row">
               <div class="field-label">Email Address</div>
               <div class="field-value">
-                ${email ? `<a href="mailto:${email}" style="color: #0000b9; text-decoration: none;">${email}</a>` : "Not provided"}
+                ${email ? `<a href="mailto:${safeMailto}" style="color: #0000b9; text-decoration: none;">${safeEmail}</a>` : "Not provided"}
               </div>
             </div>
 
             ${address ? `
             <div class="field-row">
               <div class="field-label">Project Address / Location</div>
-              <div class="field-value">${address}</div>
+              <div class="field-value">${safeAddress}</div>
             </div>
             ` : ""}
 
             <div class="field-row">
               <div class="field-label">Service Requested</div>
-              <div class="field-value">${serviceName}</div>
+              <div class="field-value">${safeServiceName}</div>
             </div>
 
             ${budget ? `
             <div class="field-row">
               <div class="field-label">Estimated Budget</div>
-              <div class="field-value">${budget}</div>
+              <div class="field-value">${safeBudget}</div>
             </div>
             ` : ""}
 
             ${timeline ? `
             <div class="field-row">
               <div class="field-label">Target Timeline</div>
-              <div class="field-value">${timeline}</div>
+              <div class="field-value">${safeTimeline}</div>
             </div>
             ` : ""}
 
             ${preferredContact ? `
             <div class="field-row">
               <div class="field-label">Preferred Contact Method</div>
-              <div class="field-value">${preferredContact}</div>
+              <div class="field-value">${safePreferredContact}</div>
             </div>
             ` : ""}
 
             <div class="field-row">
               <div class="field-label">Project Details & Notes</div>
-              <div class="message-box">${details}</div>
+              <div class="message-box">${safeDetails}</div>
             </div>
 
             <div class="btn-group">
-              ${phone ? `<a href="tel:${phone}" class="btn-primary">📞 Call Customer Now</a>` : ""}
-              ${email ? `<a href="mailto:${email}?subject=Re: Your Handyman At Home Request" class="btn-secondary">✉️ Reply via Email</a>` : ""}
+              ${phone ? `<a href="tel:${safePhoneHref}" class="btn-primary">📞 Call Customer Now</a>` : ""}
+              ${email ? `<a href="mailto:${safeMailto}?subject=Re: Your Handyman At Home Request" class="btn-secondary">✉️ Reply via Email</a>` : ""}
             </div>
           </div>
           <div class="footer">

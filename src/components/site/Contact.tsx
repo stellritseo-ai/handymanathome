@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Phone,
@@ -14,16 +14,23 @@ import {
 export function Contact() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const formLoadedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    formLoadedAtRef.current = Date.now();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     const form = e.currentTarget;
     const formData = new FormData(form);
     const data = Object.fromEntries(formData.entries());
 
     try {
-      await fetch("/api/contact", {
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -31,13 +38,19 @@ export function Contact() {
         },
         body: JSON.stringify({
           ...data,
+          _formLoadedAt: formLoadedAtRef.current || undefined,
           source: "Homepage Contact Section",
         }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        setErrorMsg(errData?.message || "Unable to submit request. Please call (214) 814-1444 directly.");
+        return;
+      }
       setSubmitted(true);
     } catch (err) {
       console.error("Form error:", err);
-      setSubmitted(true);
+      setErrorMsg("Network error submitting your request. Please try again or call (214) 814-1444.");
     } finally {
       setLoading(false);
     }
@@ -211,6 +224,22 @@ export function Contact() {
                 </motion.div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* Anti-bot honeypot field (hidden from real users) */}
+                  <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-0 w-0 overflow-hidden opacity-0 pointer-events-none">
+                    <label htmlFor="contact-website-hp">Website</label>
+                    <input
+                      id="contact-website-hp"
+                      name="website"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                    />
+                  </div>
+                  {errorMsg && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+                      {errorMsg}
+                    </div>
+                  )}
                   <div className="grid sm:grid-cols-2 gap-4">
                     {/* Full Name */}
                     <Field

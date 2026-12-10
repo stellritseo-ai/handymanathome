@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "keywords", content: "General Contractor DFW, Handyman Dallas TX, Handyman Fort Worth, Bathroom Remodel Near Me, Roofing Company DFW, Kitchen Remodelers DFW, Painting Services DFW, Emergency Handyman DFW, Handyman At Home" },
       { name: "author", content: "Handyman At Home" },
+      { name: "robots", content: "index, follow, max-image-preview:large, noai, noimageai" },
       { name: "geo.region", content: "US-TX" },
       { name: "geo.placename", content: "Dallas-Fort Worth" },
       { name: "geo.position", content: "32.7767;-96.7970" },

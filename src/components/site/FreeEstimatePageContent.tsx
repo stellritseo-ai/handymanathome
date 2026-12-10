@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Phone,
   Mail,
@@ -192,17 +192,25 @@ export function FreeEstimatePageContent() {
     details: "",
     preferredContact: "Phone Call",
     preferredTime: "Morning",
+    website: "",
   });
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const formLoadedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    formLoadedAtRef.current = Date.now();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
 
     try {
-      await fetch("/api/estimate", {
+      const res = await fetch("/api/estimate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -217,13 +225,20 @@ export function FreeEstimatePageContent() {
           details: formData.details,
           preferredContact: formData.preferredContact,
           timeline: formData.preferredTime,
+          website: formData.website,
+          _formLoadedAt: formLoadedAtRef.current || undefined,
           source: "Free Estimate Dedicated Page",
         }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        setErrorMsg(errData?.message || "Unable to submit request. Please call (214) 814-1444 directly.");
+        return;
+      }
       setSubmitted(true);
     } catch (err) {
       console.error("Form error:", err);
-      setSubmitted(true);
+      setErrorMsg("Network error submitting your request. Please try again or call (214) 814-1444.");
     } finally {
       setLoading(false);
     }
@@ -526,6 +541,24 @@ export function FreeEstimatePageContent() {
                   </motion.div>
                 ) : (
                   <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+                    {/* Anti-bot honeypot field (hidden from real users) */}
+                    <div aria-hidden="true" className="absolute -left-[9999px] top-auto h-0 w-0 overflow-hidden opacity-0 pointer-events-none">
+                      <label htmlFor="estimate-page-website-hp">Website</label>
+                      <input
+                        id="estimate-page-website-hp"
+                        name="website"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={formData.website}
+                        onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                      />
+                    </div>
+                    {errorMsg && (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+                        {errorMsg}
+                      </div>
+                    )}
                     {/* Full Name */}
                     <div>
                       <label htmlFor="fullName" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
